@@ -1,0 +1,71 @@
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import List, Sequence, Tuple
+
+from scipy.spatial import cKDTree
+
+EARTH_RADIUS_MILES = 3958.8
+
+
+def haversine_miles(p1: Tuple[float, float], p2: Tuple[float, float]) -> float:
+    lat1, lon1 = map(math.radians, p1)
+    lat2, lon2 = map(math.radians, p2)
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
+    a = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    return 2 * EARTH_RADIUS_MILES * math.asin(math.sqrt(a))
+
+
+def cumulative_distances_miles(points: Sequence[Tuple[float, float]]) -> List[float]:
+    distances = [0.0]
+    for prev, curr in zip(points, points[1:]):
+        distances.append(distances[-1] + haversine_miles(prev, curr))
+    return distances
+
+
+@dataclass
+class RouteIndex:
+    points: Sequence[Tuple[float, float]]
+    cumulative_miles: List[float]
+    _tree: cKDTree
+    _mean_lat_rad: float
+
+    @classmethod
+    def build(cls, points: Sequence[Tuple[float, float]]) -> "RouteIndex":
+        if len(points) < 2:
+            raise ValueError("A route needs at least two points")
+
+        mean_lat_rad = math.radians(sum(p[0] for p in points) / len(points))
+        cos_lat = math.cos(mean_lat_rad)
+
+        projected = [
+            (lat * (math.pi / 180) * EARTH_RADIUS_MILES, lon * (math.pi / 180) * EARTH_RADIUS_MILES * cos_lat)
+            for lat, lon in points
+        ]
+        tree = cKDTree(projected)
+        cumulative = cumulative_distances_miles(points)
+        return cls(points=points, cumulative_miles=cumulative, _tree=tree, _mean_lat_rad=mean_lat_rad)
+
+    def nearest(self, point: Tuple[float, float]) -> Tuple[float, float, int]:
+        cos_lat = math.cos(self._mean_lat_rad)
+        lat, lon = point
+        projected = (
+            lat * (math.pi / 180) * EARTH_RADIUS_MILES,
+            lon * (math.pi / 180) * EARTH_RADIUS_MILES * cos_lat,
+        )
+        dist, idx = self._tree.query(projected)
+        return float(dist), self.cumulative_miles[idx], int(idx)
+
+    @property
+    def total_miles(self) -> float:
+        return self.cumulative_miles[-1]
+
+    def bounding_box(self, padding_miles: float) -> Tuple[float, float, float, float]:
+        lats = [p[0] for p in self.points]
+        lons = [p[1] for p in self.points]
+        lat_pad = padding_miles / 69.0
+        mean_lat = sum(lats) / len(lats)
+        lon_pad = padding_miles / (69.0 * max(math.cos(math.radians(mean_lat)), 0.1))
+        return (min(lats) - lat_pad, max(lats) + lat_pad, min(lons) - lon_pad, max(lons) + lon_pad)
