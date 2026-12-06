@@ -23,9 +23,17 @@ class RouteIndexTests(SimpleTestCase):
         self.assertAlmostEqual(index.cumulative_miles[0], 0.0, places=3)
         self.assertGreater(index.total_miles, 0)
 
-        dist, mile_marker, idx = index.nearest((40.0, -89.0))
-        self.assertLess(dist, 0.5)
-        self.assertEqual(idx, 1)
+        dists, miles = index.nearest_many([(40.0, -89.0), (40.05, -87.0)])
+        self.assertLess(dists[0], 0.5)
+        self.assertAlmostEqual(miles[0], index.cumulative_miles[1], places=6)
+        self.assertAlmostEqual(dists[1], 3.45, delta=0.1)  # 0.05 deg of latitude off the last vertex
+        self.assertAlmostEqual(miles[1], index.total_miles, places=6)
+
+    def test_nearest_many_handles_no_points(self):
+        index = geo_utils.RouteIndex.build([(40.0, -90.0), (40.0, -89.0)])
+        dists, miles = index.nearest_many([])
+        self.assertEqual(len(dists), 0)
+        self.assertEqual(len(miles), 0)
 
     def test_bounding_box_contains_all_points(self):
         points = [(30.0, -100.0), (35.0, -95.0), (40.0, -90.0)]

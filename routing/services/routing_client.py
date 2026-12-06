@@ -38,9 +38,9 @@ def get_route(start: Tuple[float, float], finish: Tuple[float, float]) -> Route:
             },
             timeout=settings.HTTP_TIMEOUT_SECONDS,
         )
-        resp.raise_for_status()
+        # OSRM answers "no route" with HTTP 400 and a JSON body, so read the body instead of raise_for_status().
         data = resp.json()
-    except requests.RequestException as exc:
+    except (requests.RequestException, ValueError) as exc:
         raise RoutingError(f"Routing service unavailable: {exc}") from exc
 
     if data.get("code") != "Ok" or not data.get("routes"):

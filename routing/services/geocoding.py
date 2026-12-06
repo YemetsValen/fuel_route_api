@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import os
@@ -141,6 +142,7 @@ def geocode_city_state(city: str, state: str, cache: Optional[dict] = None) -> O
     return result
 
 
+@functools.lru_cache(maxsize=1024)  # Nominatim allows 1 request/s; repeated start/finish addresses cost nothing.
 def geocode_address(free_text_address: str) -> GeocodeResult:
     parsed = _parse_city_state(free_text_address)
     if parsed:

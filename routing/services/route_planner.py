@@ -24,6 +24,8 @@ class PlannedRoute:
     finish: LatLon
     route: Route
     fuel_plan: FuelPlan
+    vehicle_mpg: float
+    tank_range_miles: float
     start_address: Optional[str] = None
     finish_address: Optional[str] = None
 
@@ -70,23 +72,25 @@ def plan_route(
         longitude__isnull=False,
     )
 
-    candidates: List[CandidateStation] = []
-    for station in nearby_stations:
-        dist, mile_marker, _ = route_index.nearest((station.latitude, station.longitude))
-        if dist <= corridor_miles:
-            candidates.append(
-                CandidateStation(
-                    id=station.id,
-                    name=station.name,
-                    address=station.address,
-                    city=station.city,
-                    state=station.state,
-                    price_per_gallon=float(station.retail_price),
-                    latitude=station.latitude,
-                    longitude=station.longitude,
-                    mile_marker=mile_marker,
-                )
-            )
+    # The polyline is slightly shorter than OSRM's road distance; rescale so stations and destination share one scale.
+    scale = route.distance_miles / route_index.total_miles
+    stations = list(nearby_stations)
+    dists, miles = route_index.nearest_many([(s.latitude, s.longitude) for s in stations])
+    candidates: List[CandidateStation] = [
+        CandidateStation(
+            id=station.id,
+            name=station.name,
+            address=station.address,
+            city=station.city,
+            state=station.state,
+            price_per_gallon=float(station.retail_price),
+            latitude=station.latitude,
+            longitude=station.longitude,
+            mile_marker=float(mile) * scale,
+        )
+        for station, dist, mile in zip(stations, dists, miles)
+        if dist <= corridor_miles
+    ]
 
     try:
         fuel_plan = plan_fuel_stops(
@@ -103,6 +107,8 @@ def plan_route(
         finish=finish_point,
         route=route,
         fuel_plan=fuel_plan,
+        vehicle_mpg=mpg,
+        tank_range_miles=tank_range_miles,
         start_address=start_display,
         finish_address=finish_display,
     )

@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- OSM tiles need a Referer; Django's default Referrer-Policy (same-origin) drops it on cross-origin requests. -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Fuel route</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  html, body, #map { height: 100%; margin: 0; }
+  #summary { position: absolute; top: 10px; right: 10px; z-index: 1000; background: #fff; padding: 8px 12px;
+             font: 14px sans-serif; border-radius: 4px; box-shadow: 0 1px 4px #0004; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="summary"></div>
+{{ plan|json_script:"plan" }}
+<script>
+  const plan = JSON.parse(document.getElementById("plan").textContent);
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  const map = L.map("map");
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {attribution: "&copy; OpenStreetMap contributors"}).addTo(map);
+  const line = L.polyline(plan.route_geometry.map(([lon, lat]) => [lat, lon]), {color: "#2563eb", weight: 4}).addTo(map);
+  map.fitBounds(line.getBounds());
+  L.marker([plan.start.latitude, plan.start.longitude]).addTo(map).bindPopup("Start");
+  L.marker([plan.finish.latitude, plan.finish.longitude]).addTo(map).bindPopup("Finish");
+  plan.fuel_stops.forEach((s, i) => {
+    L.circleMarker([s.latitude, s.longitude], {radius: 8, color: "#dc2626", fillOpacity: 0.9}).addTo(map).bindPopup(
+      `<b>${i + 1}. ${esc(s.name)}</b><br>${esc(s.city)}, ${esc(s.state)}<br>` +
+      `$${s.price_per_gallon.toFixed(3)}/gal, ${s.gallons_purchased} gal, $${s.cost.toFixed(2)}`);
+  });
+  document.getElementById("summary").textContent =
+    `${plan.total_distance_miles} mi, ${plan.fuel_stops.length} fuel stops, fuel cost $${plan.total_fuel_cost_usd.toFixed(2)}`;
+</script>
+</body>
+</html>

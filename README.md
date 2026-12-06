@@ -8,7 +8,7 @@ returns:
   tank range, and
 * the total fuel cost for the trip, assuming 10 miles/gallon.
 
-Built with **Django 5.1** + **Django REST Framework**, free/no-API-key
+Built with **Django 6.1** (Python 3.12+) + **Django REST Framework**, free/no-API-key
 **OSRM** for routing and **Nominatim (OpenStreetMap)** for geocoding.
 
 ---
@@ -161,6 +161,16 @@ render the map. This is a backend service, so it returns map *data*
 rather than a pre-rendered image; any frontend map library can render it
 in a few lines.
 
+### `GET /api/route-plan/map/`
+
+Same query parameters as the `GET` above, but returns an HTML page with the route drawn on an
+OpenStreetMap (Leaflet) map, a marker for every fuel stop (price, gallons, cost in the popup) and the
+trip totals. Open it in a browser:
+
+```
+http://127.0.0.1:8000/api/route-plan/map/?start=New York, NY&finish=Los Angeles, CA
+```
+
 ### Error responses
 
 Invalid input, an ungeocodable address, or a route with a gap between
@@ -210,8 +220,13 @@ The optimal greedy strategy (`routing/services/optimizer.py`):
    fuel currently on board. Drive to the **cheapest** one.
 2. At that station, look ahead up to one full tank of range. If a
    **cheaper** station exists within that range, buy just enough fuel to
-   reach it. Otherwise, **fill the tank completely**.
+   reach it. Otherwise, **fill the tank completely**, or, if the destination
+   is less than a tank away, buy just enough to arrive with an empty tank.
 3. Repeat until the destination is reachable without buying more fuel.
+
+So `total_gallons` is always `(total_distance_miles - 500) / 10` for trips
+longer than one tank: every gallon bought is burned on this trip, and the
+optimizer only decides *where* to buy it.
 
 This never overpays: you never fill up more than necessary at an
 expensive station when a cheaper one is within reach, and you never stop
@@ -257,8 +272,9 @@ matched corridor.
 * **Greedy, not brute-force DP**, for stop selection. The greedy rule
   above is the well-known optimal strategy for this exact problem shape
   (stations on a line, continuous purchase amounts, single tank
-  capacity), and it runs in `O(n log n)` instead of exploring a search
-  space -- important given "the quicker the better" as a stated goal.
+  capacity). It scans the candidate list once per stop instead of exploring
+  a search space, which takes milliseconds even for a coast-to-coast route
+  with a few thousand candidate stations.
 
 ---
 
@@ -279,8 +295,10 @@ Covers:
 * `routing/tests/test_geo_utils.py` -- haversine distance sanity checks
   and route/nearest-point indexing.
 * `routing/tests/test_api.py` -- end-to-end request/response through the
-  DRF view, with OSRM/Nominatim mocked out so the test suite never makes
-  real network calls.
+  DRF views (JSON and map), with OSRM/Nominatim mocked out so the test suite
+  never makes real network calls.
+* `routing/tests/test_geocoding.py` -- structured city/state lookup and the
+  error path when the geocoder is down.
 
 ---
 

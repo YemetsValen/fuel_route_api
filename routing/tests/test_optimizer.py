@@ -44,8 +44,9 @@ class PlanFuelStopsTests(SimpleTestCase):
         self.assertAlmostEqual(first.cost, 10.0, places=2)
 
         self.assertEqual(second.station.id, 2)
-        self.assertAlmostEqual(second.gallons_purchased, 50.0, places=3)
-        self.assertAlmostEqual(second.cost, 75.0, places=2)
+        # 450 miles left to the destination: buy exactly that, not a full tank.
+        self.assertAlmostEqual(second.gallons_purchased, 45.0, places=3)
+        self.assertAlmostEqual(second.cost, 67.5, places=2)
 
     def test_infeasible_when_gap_exceeds_range(self):
         candidates = [station(1, 600, 3.00)]
@@ -56,6 +57,13 @@ class PlanFuelStopsTests(SimpleTestCase):
         candidates = [station(1, 100, 3.50), station(2, 450, 2.50)]
         plan = plan_fuel_stops(candidates, total_distance_miles=900, tank_range_miles=500, mpg=10)
         self.assertEqual(plan.stops[0].station.id, 2)
+
+    def test_buys_only_what_is_needed_to_reach_destination(self):
+        candidates = [station(1, 100, 4.00), station(2, 300, 2.00)]
+        plan = plan_fuel_stops(candidates, total_distance_miles=700, tank_range_miles=500, mpg=10)
+        self.assertEqual([s.station.id for s in plan.stops], [2])
+        self.assertAlmostEqual(plan.total_gallons, 20.0, places=6)
+        self.assertAlmostEqual(plan.total_cost, 40.0, places=6)
 
     def test_total_cost_is_sum_of_stop_costs(self):
         candidates = [station(1, 100, 4.00), station(2, 300, 2.00)]

@@ -10,7 +10,8 @@ from routing.services.routing_client import Route
 def fake_straight_route(start, finish):
     n = 101
     points = [(40.0, -100.0 + i * (10.0 / (n - 1))) for i in range(n)]
-    return Route(geometry=points, distance_miles=1000.0, duration_seconds=3600 * 15)
+    # 10 degrees of longitude at 40N is about 530 road miles.
+    return Route(geometry=points, distance_miles=530.0, duration_seconds=3600 * 8)
 
 
 class RoutePlanAPITests(TestCase):
@@ -45,15 +46,27 @@ class RoutePlanAPITests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         data = response.json()
 
-        self.assertEqual(data["total_distance_miles"], 1000.0)
+        self.assertEqual(data["total_distance_miles"], 530.0)
         self.assertEqual(data["vehicle_mpg"], 10)
         self.assertEqual(data["tank_range_miles"], 500)
 
-        stop_names = [s["name"] for s in data["fuel_stops"]]
-        self.assertNotIn("Off Route", stop_names)
-        self.assertGreater(len(data["fuel_stops"]), 0)
-        self.assertGreater(data["total_fuel_cost_usd"], 0)
+        # Full 500-mile tank at the start, so only the last 30 miles are bought, at the cheaper station.
+        self.assertEqual([s["name"] for s in data["fuel_stops"]], ["Cheap Stop"])
+        self.assertAlmostEqual(data["total_gallons"], 3.0, places=2)
+        self.assertAlmostEqual(data["total_fuel_cost_usd"], 7.5, places=2)
         self.assertGreater(len(data["route_geometry"]), 0)
+
+    @patch("routing.services.route_planner.get_route", side_effect=fake_straight_route)
+    def test_map_view_renders_route_and_stops(self, mock_get_route):
+        response = self.client.get(
+            "/api/route-plan/map/",
+            {"start_lat": 40.0, "start_lng": -100.0, "finish_lat": 40.0, "finish_lng": -90.0},
+        )
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn("leaflet", html)
+        self.assertIn("Cheap Stop", html)
+        mock_get_route.assert_called_once()
 
     def test_missing_start_and_finish_returns_400(self):
         response = self.client.post("/api/route-plan/", {}, format="json")

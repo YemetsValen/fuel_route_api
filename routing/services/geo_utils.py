@@ -4,6 +4,7 @@ import math
 from dataclasses import dataclass
 from typing import List, Sequence, Tuple
 
+import numpy as np
 from scipy.spatial import cKDTree
 
 EARTH_RADIUS_MILES = 3958.8
@@ -48,15 +49,12 @@ class RouteIndex:
         cumulative = cumulative_distances_miles(points)
         return cls(points=points, cumulative_miles=cumulative, _tree=tree, _mean_lat_rad=mean_lat_rad)
 
-    def nearest(self, point: Tuple[float, float]) -> Tuple[float, float, int]:
-        cos_lat = math.cos(self._mean_lat_rad)
-        lat, lon = point
-        projected = (
-            lat * (math.pi / 180) * EARTH_RADIUS_MILES,
-            lon * (math.pi / 180) * EARTH_RADIUS_MILES * cos_lat,
-        )
-        dist, idx = self._tree.query(projected)
-        return float(dist), self.cumulative_miles[idx], int(idx)
+    def nearest_many(self, points: Sequence[Tuple[float, float]]) -> Tuple[np.ndarray, np.ndarray]:
+        """For each (lat, lon): miles to the closest route vertex and that vertex's mile marker, in one tree query."""
+        projected = np.radians(np.asarray(points, dtype=float).reshape(-1, 2)) * EARTH_RADIUS_MILES
+        projected[:, 1] *= math.cos(self._mean_lat_rad)
+        dists, idx = self._tree.query(projected)
+        return dists, np.asarray(self.cumulative_miles)[idx]
 
     @property
     def total_miles(self) -> float:

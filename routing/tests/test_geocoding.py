@@ -11,8 +11,9 @@ class GeocodingTests(SimpleTestCase):
         with override_settings(NOMINATIM_USER_AGENT="fuel-route-api-assessment (contact@example.com)"):
             self.assertEqual(_nominatim_user_agent(), "FuelRouteAPI/1.0 (local development)")
 
+    @patch("routing.services.geocoding._load_cache", return_value={})
     @patch("routing.services.geocoding._search_nominatim")
-    def test_city_state_address_uses_structured_lookup(self, mock_search):
+    def test_city_state_address_uses_structured_lookup(self, mock_search, _mock_cache):
         mock_search.return_value = [
             {
                 "lat": "41.8781",
@@ -21,6 +22,7 @@ class GeocodingTests(SimpleTestCase):
             }
         ]
 
+        geocode_address.cache_clear()
         result = geocode_address("Chicago,IL")
 
         self.assertEqual(result.latitude, 41.8781)

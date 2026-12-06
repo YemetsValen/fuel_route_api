@@ -90,7 +90,8 @@ def plan_fuel_stops(
             needed_range = nearest_cheaper.mile_marker - position
             buy_range = max(0.0, needed_range - fuel_range_remaining)
         else:
-            buy_range = max(0.0, tank_range_miles - fuel_range_remaining)
+            needed_range = min(tank_range_miles, total_distance_miles - position)
+            buy_range = max(0.0, needed_range - fuel_range_remaining)
 
         gallons = buy_range / mpg
         cost = gallons * target.price_per_gallon
