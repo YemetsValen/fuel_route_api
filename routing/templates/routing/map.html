@@ -21,6 +21,7 @@
   const plan = JSON.parse(document.getElementById("plan").textContent);
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
   const map = L.map("map");
+  map.attributionControl.setPrefix(false);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {attribution: "&copy; OpenStreetMap contributors"}).addTo(map);
   const line = L.polyline(plan.route_geometry.map(([lon, lat]) => [lat, lon]), {color: "#2563eb", weight: 4}).addTo(map);
   map.fitBounds(line.getBounds());
