@@ -54,9 +54,12 @@ class FuelStopSerializer(serializers.Serializer):
     price_per_gallon = serializers.FloatField(source="station.price_per_gallon")
     latitude = serializers.FloatField(source="station.latitude")
     longitude = serializers.FloatField(source="station.longitude")
-    mile_marker = serializers.FloatField()
+    mile_marker = serializers.SerializerMethodField()
     gallons_purchased = serializers.SerializerMethodField()
     cost = serializers.SerializerMethodField()
+
+    def get_mile_marker(self, obj):
+        return round(obj.mile_marker, 2)
 
     def get_gallons_purchased(self, obj):
         return round(obj.gallons_purchased, 3)

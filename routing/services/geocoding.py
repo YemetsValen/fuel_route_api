@@ -117,8 +117,9 @@ def geocode_city_state(city: str, state: str, cache: Optional[dict] = None) -> O
             }
         )
     except requests.RequestException as exc:
+        # Not cached: a network blip must not mark the city as "not found" forever.
         logger.warning("Geocoding failed for %s, %s: %s", city, state, exc)
-        results = []
+        return None
 
     if not results:
         cache[key] = None

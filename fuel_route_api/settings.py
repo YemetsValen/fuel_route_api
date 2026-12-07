@@ -11,7 +11,7 @@ SECRET_KEY = os.environ.get(
     "django-insecure-dev-key-change-me-in-production",
 )
 
-DEBUG = False
+DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() in ("1", "true", "yes")
 
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",")
 

@@ -73,7 +73,7 @@ def plan_route(
     )
 
     # The polyline is slightly shorter than OSRM's road distance; rescale so stations and destination share one scale.
-    scale = route.distance_miles / route_index.total_miles
+    scale = route.distance_miles / route_index.total_miles if route_index.total_miles else 1.0
     stations = list(nearby_stations)
     dists, miles = route_index.nearest_many([(s.latitude, s.longitude) for s in stations])
     candidates: List[CandidateStation] = [

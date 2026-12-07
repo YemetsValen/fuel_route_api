@@ -71,3 +71,16 @@ class RoutePlanAPITests(TestCase):
     def test_missing_start_and_finish_returns_400(self):
         response = self.client.post("/api/route-plan/", {}, format="json")
         self.assertEqual(response.status_code, 400)
+
+    @patch(
+        "routing.services.route_planner.get_route",
+        return_value=Route(geometry=[(40.0, -95.5), (40.0, -95.5)], distance_miles=0.0, duration_seconds=0.0),
+    )
+    def test_same_start_and_finish_returns_empty_plan(self, _mock_get_route):
+        response = self.client.post(
+            "/api/route-plan/",
+            {"start_lat": 40.0, "start_lng": -95.5, "finish_lat": 40.0, "finish_lng": -95.5},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["fuel_stops"], [])
