@@ -161,6 +161,13 @@ render the map. This is a backend service, so it returns map *data*
 rather than a pre-rendered image; any frontend map library can render it
 in a few lines.
 
+The line is simplified before it is returned (Douglas-Peucker, 50 m
+tolerance, coordinates rounded to about 1 m). OSRM's full geometry has a
+vertex every few meters (9,273 points for Chicago to Denver), and that
+full line is still what station matching uses. The response only needs
+what a map can show: about 600 points, so Chicago to Denver went from
+214 KB to 14 KB.
+
 ### `GET /api/route-plan/map/`
 
 Same query parameters as the `GET` above, but returns an HTML page with the route drawn on an

@@ -42,3 +42,18 @@ class RouteIndexTests(SimpleTestCase):
         for lat, lon in points:
             self.assertTrue(min_lat <= lat <= max_lat)
             self.assertTrue(min_lon <= lon <= max_lon)
+
+
+class SimplifyTests(SimpleTestCase):
+    def test_keeps_ends_and_corner_drops_straight_runs(self):
+        east = [(40.0, -90.0 + i / 100) for i in range(101)]
+        north = [(40.0 + i / 100, -89.0) for i in range(1, 101)]
+        line = east + north
+
+        self.assertEqual(geo_utils.simplify(line, tolerance_miles=0.03), [line[0], line[100], line[-1]])
+
+    def test_keeps_a_bend_larger_than_tolerance(self):
+        line = [(40.0, -90.0), (40.01, -89.5), (40.0, -89.0)]  # 0.01 deg of latitude is ~0.7 miles
+
+        self.assertEqual(geo_utils.simplify(line, tolerance_miles=0.03), line)
+        self.assertEqual(geo_utils.simplify(line, tolerance_miles=1.0), [line[0], line[-1]])

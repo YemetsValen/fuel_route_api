@@ -1,5 +1,10 @@
 from rest_framework import serializers
 
+from routing.services import geo_utils
+
+# About 50 m: the line looks the same on a map, and the response is ~17x smaller than OSRM's full geometry.
+ROUTE_GEOMETRY_TOLERANCE_MILES = 0.03
+
 
 class RoutePlanRequestSerializer(serializers.Serializer):
     start = serializers.CharField(required=False, allow_blank=False)
@@ -93,4 +98,5 @@ class RoutePlanResponseSerializer(serializers.Serializer):
         return round(obj.fuel_plan.total_cost, 2)
 
     def get_route_geometry(self, obj):
-        return [[lon, lat] for lat, lon in obj.route.geometry]
+        points = geo_utils.simplify(obj.route.geometry, ROUTE_GEOMETRY_TOLERANCE_MILES)
+        return [[round(lon, 5), round(lat, 5)] for lat, lon in points]

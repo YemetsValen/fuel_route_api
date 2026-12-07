@@ -67,3 +67,32 @@ class RouteIndex:
         mean_lat = sum(lats) / len(lats)
         lon_pad = padding_miles / (69.0 * max(math.cos(math.radians(mean_lat)), 0.1))
         return (min(lats) - lat_pad, max(lats) + lat_pad, min(lons) - lon_pad, max(lons) + lon_pad)
+
+
+def simplify(points: Sequence[Tuple[float, float]], tolerance_miles: float) -> List[Tuple[float, float]]:
+    """Douglas-Peucker: keep only the vertices that move the line by more than tolerance_miles. Ends are kept."""
+    if len(points) < 3:
+        return list(points)
+    latlon = np.asarray(points, dtype=float)
+    xy = np.radians(latlon) * EARTH_RADIUS_MILES
+    xy[:, 1] *= math.cos(math.radians(latlon[:, 0].mean()))
+    keep = np.zeros(len(xy), dtype=bool)
+    keep[[0, -1]] = True
+    stack = [(0, len(xy) - 1)]
+    while stack:
+        a, b = stack.pop()
+        if b - a < 2:
+            continue
+        seg = xy[b] - xy[a]
+        rel = xy[a + 1 : b] - xy[a]
+        length = math.hypot(seg[0], seg[1])
+        if length == 0:
+            dists = np.hypot(rel[:, 0], rel[:, 1])
+        else:
+            dists = np.abs(seg[0] * rel[:, 1] - seg[1] * rel[:, 0]) / length
+        i = int(np.argmax(dists))
+        if dists[i] > tolerance_miles:
+            mid = a + 1 + i
+            keep[mid] = True
+            stack += [(a, mid), (mid, b)]
+    return [p for p, k in zip(points, keep) if k]
